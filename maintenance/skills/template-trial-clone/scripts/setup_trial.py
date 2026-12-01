@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""テンプレートリポジトリの試用コピーを、一時ディレクトリに作成・削除する。
+"""テンプレートリポジトリの試用コピーを、一時ディレクトリかホームディレクトリの直下に作成・削除する。
 
 標準ライブラリと git コマンドだけを使う。外部ネットワークには接続しない
 （ローカルのリポジトリから clone する）。
 
 使い方:
     python setup_trial.py                      # 現在のリポジトリを %TEMP%/tak-trial へ clone
+    python setup_trial.py --dest ~/tak-trial   # ホームディレクトリの直下へ clone
     python setup_trial.py --force              # 既存の試用コピーを削除して作り直す
     python setup_trial.py --remove             # 試用コピーを削除する
     python setup_trial.py --source <path> --dest <path> --ref <commit-ish>
 
 安全上の制約:
-    - 作成・削除する場所は、一時ディレクトリ配下で、名前が `tak-trial` で始まるものに限る。
+    - 作成・削除する場所は、名前が `tak-trial` で始まり、一時ディレクトリ配下か
+      ホームディレクトリの直下にあるものに限る。
     - 削除するのは、git リポジトリか空のフォルダに限る（--force と --remove の両方）。
     - 元のリポジトリは変更しない（読み取りのみ）。
 """
@@ -60,16 +62,33 @@ def resolve_source(arg: str | None) -> Path:
     return Path(out).resolve()
 
 
+def is_under(path: Path, root: Path) -> bool:
+    """path が root 自身ではなく、root の配下にあるかを返す。"""
+    try:
+        path.relative_to(root)
+    except ValueError:
+        return False
+    return path != root
+
+
 def resolve_dest(arg: str | None) -> Path:
-    """作成先を返す。一時ディレクトリ配下で、名前が tak-trial で始まるものに限る。"""
+    """作成先を返す。
+
+    名前が tak-trial で始まり、一時ディレクトリ配下か、ホームディレクトリの直下にあるものに限る。
+    ホームディレクトリは直下だけを許す。配下全体を許すと、元のリポジトリや
+    設定フォルダの中にも作れてしまうため。
+    """
     temp_root = Path(tempfile.gettempdir()).resolve()
     # シェルが ~ を展開しない場合（cmd、Windows PowerShell など）に備えて、ここで展開する。
     dest = Path(arg).expanduser().resolve() if arg else temp_root / NAME_PREFIX
-    try:
-        dest.relative_to(temp_root)
-    except ValueError:
-        fail(f"作成先は一時ディレクトリ配下に限ります: {dest}（一時ディレクトリ: {temp_root}）")
-    if dest == temp_root or not dest.name.startswith(NAME_PREFIX):
+    if not is_under(dest, temp_root):
+        home = Path.home().resolve()
+        if dest.parent != home:
+            fail(
+                "作成先は、一時ディレクトリ配下か、ホームディレクトリの直下に限ります: "
+                f"{dest}（一時ディレクトリ: {temp_root}、ホームディレクトリ: {home}）"
+            )
+    if not dest.name.startswith(NAME_PREFIX):
         fail(f"作成先の名前は '{NAME_PREFIX}' で始めてください: {dest.name}")
     return dest
 
@@ -168,7 +187,10 @@ def remove(dest: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="テンプレートの試用コピーを作成・削除する")
     parser.add_argument("--source", help="元のリポジトリ（既定: 現在のディレクトリが属するリポジトリ）")
-    parser.add_argument("--dest", help=f"作成先（既定: 一時ディレクトリ/{NAME_PREFIX}）")
+    parser.add_argument(
+        "--dest",
+        help=f"作成先（既定: 一時ディレクトリ/{NAME_PREFIX}。ホームディレクトリの直下も可。例: ~/{NAME_PREFIX}）",
+    )
     parser.add_argument("--ref", help="取り出すコミット（既定: 元のリポジトリの HEAD）")
     parser.add_argument("--force", action="store_true", help="既存の作成先を削除して作り直す")
     parser.add_argument("--remove", action="store_true", help="作成先を削除する（作成はしない）")
