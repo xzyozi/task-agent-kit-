@@ -12,6 +12,7 @@
 
 安全上の制約:
     - 作成・削除する場所は、一時ディレクトリ配下で、名前が `tak-trial` で始まるものに限る。
+    - 削除するのは、git リポジトリか空のフォルダに限る（--force と --remove の両方）。
     - 元のリポジトリは変更しない（読み取りのみ）。
 """
 from __future__ import annotations
@@ -103,6 +104,14 @@ def remove_dest(dest: Path, attempts: int = 6, wait_seconds: float = 0.5) -> Non
             time.sleep(wait_seconds * attempt)
 
 
+def ensure_removable(dest: Path) -> None:
+    """git リポジトリか空のフォルダでなければ停止する。それ以外のものは削除しない。"""
+    is_repo = (dest / ".git").exists()
+    is_empty = dest.is_dir() and not any(dest.iterdir())
+    if not (is_repo or is_empty):
+        fail(f"git リポジトリでも空のフォルダでもないため削除しません: {dest}")
+
+
 def warn_uncommitted(source: Path) -> None:
     """clone はコミット済みの内容だけを複製する。未コミットの変更があれば警告する。"""
     code, out, _ = run_git(["status", "--porcelain"], cwd=source)
@@ -119,6 +128,7 @@ def create(source: Path, dest: Path, ref: str | None, force: bool) -> None:
     if dest.exists():
         if not force:
             fail(f"作成先が既に存在します: {dest}\n作り直す場合は --force を付けてください。")
+        ensure_removable(dest)
         remove_dest(dest)
 
     warn_uncommitted(source)
@@ -149,10 +159,7 @@ def remove(dest: Path) -> None:
     if not dest.exists():
         print(f"削除対象がありません: {dest}")
         return
-    is_repo = (dest / ".git").exists()
-    is_empty = dest.is_dir() and not any(dest.iterdir())
-    if not (is_repo or is_empty):
-        fail(f"git リポジトリでも空のフォルダでもないため削除しません: {dest}")
+    ensure_removable(dest)
     remove_dest(dest)
     print(f"削除しました: {dest}")
 
