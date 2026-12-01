@@ -55,7 +55,7 @@ python scripts/setup_trial.py --remove
 ```
 
 必要に応じて、`--source <path>`、`--dest <path>`、`--ref <commit-ish>` を指定する。
-`--dest` は、一時ディレクトリ配下で、名前が `tak-trial` で始まるものに限る。
+`--dest` は、一時ディレクトリ配下で、名前が `tak-trial` で始まるものに限る。`~` はスクリプトが展開する。
 `--force` と `--remove` は、git リポジトリか空のフォルダだけを削除する。
 
 ### ステップ4: 結果の報告

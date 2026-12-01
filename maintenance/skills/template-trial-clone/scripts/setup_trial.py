@@ -63,7 +63,8 @@ def resolve_source(arg: str | None) -> Path:
 def resolve_dest(arg: str | None) -> Path:
     """作成先を返す。一時ディレクトリ配下で、名前が tak-trial で始まるものに限る。"""
     temp_root = Path(tempfile.gettempdir()).resolve()
-    dest = Path(arg).resolve() if arg else temp_root / NAME_PREFIX
+    # シェルが ~ を展開しない場合（cmd、Windows PowerShell など）に備えて、ここで展開する。
+    dest = Path(arg).expanduser().resolve() if arg else temp_root / NAME_PREFIX
     try:
         dest.relative_to(temp_root)
     except ValueError:
