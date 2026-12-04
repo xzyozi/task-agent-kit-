@@ -42,10 +42,31 @@ permissions:
 
 Kiro の定義には、`tools` を必ず書く。省略すると、ツールを何も使えない agent になる恐れがある。Kiro の GitHub Issue（kirodotdev/Kiro #7839）に、省略した agent がファイルを読めず、読んだふりをした報告がある。報告は CLI 2.1.0 の JSON 形式のもので、IDE での挙動は未確認である。
 
-- 値には、IDE 1.0 の Markdown 形式の例で使われている短縮タグ `read`、`write`、`shell`、`web` を使う。公式の一覧は取得できていない（第三者のサンプルで確認した）。
-- 読み取り専用の agent には、`tools: [read]` のように、必要な最小のタグだけを書く。`["*"]` は使わない。
-- タグの意味が確認できない場合は、推測で別のタグを足さず、確認できなかったと報告する。
+確認元は、Kiro の公式文書「Built-in tools」（`https://kiro.dev/docs/tools.md`）。確認日は 2026-12-04。
+
+- 値には、カテゴリのタグ（`read`、`write`、`shell`、`web`）と、ツール名（`list_directory` など）を書ける。
+- 公式文書では、`read` は `read_file`、`list_directory`、`file_search`、`grep_search` などを含み、`write` は `fs_write`、`fs_append`、`str_replace`、`delete_file` を含む。
+- 必要な最小のタグとツール名だけを書く。`["*"]` と `@builtin` は使わない。
+- タグやツール名の意味が確認できない場合は、推測で別のものを足さず、確認できなかったと報告する。
 - `tools` は使えるツールを決め、`permissions` は使えるツールの許可・確認・拒否を決める。役割が違うため、両方を書く。
+
+### IDE での確認結果
+
+Kiro IDE 1.6.32 で、次を確認した。公式文書の説明と一致しない点がある。
+
+- `tools: [read, write]` の agent では、直接使えるツールは `read_file`、`fs_write`、`str_replace` だけだった。ディレクトリの一覧と検索のツールがなく、対象のファイルを列挙できずに停止した。これは、定義を作る前から続けていたチャットセッションで確認したもので、新しいセッションでの挙動は未確認である。
+- `tools` に `list_directory`、`file_search`、`grep_search` を加え、新しいチャットセッションを始めると、この3つが使えた。直接ではなく、`load_resource` で読み込んでから `tool_call` で実行する形式だった。
+- `file_search` の結果だけで列挙すると、サブディレクトリのファイルが漏れた。`list_directory` で列挙し直すと、漏れはなくなった。
+- `fs_append` と `delete_file` は、どちらの設定でも使えるツールの一覧になかった。
+- 定義のファイルは、保存した直後に読み込まれた。ただし、作業中のチャットセッションには、ツールの変更が反映されなかった。
+- custom agent として動いている間も、agent が自分を「汎用の Kiro」と答えることがあった。
+
+これを踏まえ、次のとおりにする。
+
+- 対象の列挙や検索が必要な agent には、`read` に加えて `list_directory`、`file_search`、`grep_search` を書く。例: `tools: [read, list_directory, file_search, grep_search]`。
+- 列挙は `list_directory` で行い、サブディレクトリも辿るよう、本文の手順に書く。
+- `write` は、公式文書では `delete_file` を含む。削除を許さない agent の本文では、「削除の手段がない」と書かず、「削除しない。必要になったら停止して報告する」と書く。
+- 定義を作成・変更した後の確認は、新しいチャットセッションで行う。agent を選び、使えるツールの一覧を答えさせる。どの agent で動いているかは、agent の自己申告ではなく、ツールの一覧で判断する。
 
 ## subagent への委譲
 
