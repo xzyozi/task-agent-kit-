@@ -42,6 +42,7 @@ def run_git(args: list[str], cwd: Path | None = None) -> tuple[int, str, str]:
         text=True,
         encoding="utf-8",
         errors="replace",
+        check=False,  # 終了コードは呼び出し側で判定する
     )
     return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
 

@@ -68,6 +68,8 @@ Kiro IDE 1.6.32 で、検証用の agent（`fs_write` を `["**"]` で `ask`、`
 
 - `reports/` の外への `fs_write` は `deny` と判定され、確認なしで拒否された。`ask` より `deny` が勝った。
 - `reports/` の中への `fs_write` は `exclude` で `deny` から外れて `ask` と判定され、利用者の承認の後に書き込まれた。
+- `fs_read` を `["**"]` で `allow`、`"**/.env*"` などを `deny` にした agent では、ルート直下の `.env.test` の読み取りが、確認なしで拒否された。拒否の理由には、agent の定義の規則（`Source: agent-profile`）が示された。同じ agent で、`README.md` は確認なしで読み取れた。
+- `tools` に `shell` を含め、`shell` を `["**"]` で `deny` にした agent では、コマンドの実行（ツール名 `run_command`）が確認なしで拒否され、実行されなかった。
 - 本文で書き込みを禁止した agent では、agent がツールを呼ぶ前に断ることがある。その場合、権限の設定は判定に使われない。権限の設定を確かめるときは、本文で判断させない検証用の agent を使う。
 
 ## `tools`（必須）
@@ -86,10 +88,10 @@ Kiro の定義には、`tools` を必ず書く。省略すると、ツールを�
 
 Kiro IDE 1.6.32 で、次を確認した。公式文書の説明と一致しない点がある。
 
-- `tools: [read, write]` の agent では、直接使えるツールは `read_file`、`fs_write`、`str_replace` だけだった。ディレクトリの一覧と検索のツールがなく、対象のファイルを列挙できずに停止した。これは、定義を作る前から続けていたチャットセッションで確認したもので、新しいセッションでの挙動は未確認である。
+- `tools: [read, write]` の agent では、直接使えるツールは `read_file`、`fs_write`、`str_replace` だけだった。ディレクトリの一覧と検索のツールがなく、対象のファイルを列挙できずに停止した。新しいチャットセッションで選び直しても、一覧と検索のツールは使えなかった。`read` タグだけでは、一覧と検索のツールを含まない。
 - `tools` に `list_directory`、`file_search`、`grep_search` を加え、新しいチャットセッションを始めると、この3つが使えた。直接ではなく、`load_resource` で読み込んでから `tool_call` で実行する形式だった。
 - `file_search` の結果だけで列挙すると、サブディレクトリのファイルが漏れた。`list_directory` で列挙し直すと、漏れはなくなった。
-- `fs_append` と `delete_file` は、どちらの設定でも使えるツールの一覧になかった。
+- `fs_append` と `delete_file` は、どちらの設定でも使えるツールの一覧になかった。公式文書の `write` タグの説明とは一致しない。
 - 定義のファイルは、保存した直後に読み込まれた。ただし、作業中のチャットセッションには、ツールの変更が反映されなかった。
 - custom agent として動いている間も、agent が自分を「汎用の Kiro」と答えることがあった。
 - `tools: [read, list_directory, file_search, grep_search, fs_write]` の agent は、新しいチャットセッションで、`fs_write` を使って報告ファイルを作成できた。`write` の代わりにツール名で書いた `fs_write` は効く。
