@@ -1,0 +1,51 @@
+name: check
+
+# PR と、develop・main への push で、機械的な確認を実行する。
+# - maintenance/check.py があれば、それを実行する（テンプレート自体の保守のための確認）。
+# - ない場合（初期設定で maintenance/ を削除した配布先）は、改行コードと BOM だけを確認する。
+# 追加のパッケージは導入しない。
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # actions/checkout v6.0.3 のコミットに固定している（タグではなくコミットで指定する）。
+      # 更新するときは、公開から数日たった版を選び、コミットの識別子を確かめて書き換える。
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: 確認を実行する
+        run: |
+          if [ -f maintenance/check.py ]; then
+            python3 maintenance/check.py --format ci
+          else
+            echo "maintenance/check.py がないため、改行コードと BOM だけを確認する"
+            python3 - <<'PY'
+          import subprocess
+          import sys
+
+          out = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout
+          bad = []
+          for name in (n for n in out.decode("utf-8").split("\0") if n):
+              if not name.endswith((".md", ".py", ".json", ".yml", ".yaml", ".toml", ".txt")):
+                  continue
+              try:
+                  data = open(name, "rb").read()
+              except OSError:
+                  continue
+              if data.startswith(b"\xef\xbb\xbf"):
+                  bad.append(f"{name}: BOM がある")
+              if b"\r" in data:
+                  bad.append(f"{name}: CR（CRLF）がある")
+          print("\n".join(bad) if bad else "問題なし")
+          sys.exit(1 if bad else 0)
+          PY
+          fi
