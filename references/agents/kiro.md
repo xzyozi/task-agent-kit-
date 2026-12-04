@@ -30,13 +30,34 @@
 
 `match` は、文字列ではなくリストで書く。文字列で書くと、Kiro がその agent 定義を認識せず、ローカルエージェントの一覧に出ない（Kiro IDE での試用で確認した）。
 
+### 読み取りと書き込みの規則の組み方
+
+- **読み取り**: `fs_read` は全体（`["**"]`）を `allow` にし、認証情報のファイルだけを `deny` にする。対象のフォルダだけを `allow` にすると、範囲外のファイルの存在確認や、参照先の読み取りのたびに確認が出て、作業が止まる。範囲外のファイルを読む目的は、本文に限定して書く。
+- **パターン**: どの階層にも当たるよう、`**/` を付けて書く。例: `"**/.env*"`。`**/` のない `".env*"` は、ルート直下にしか当たらない恐れがある。パターンの解釈は、公式文書で確認できていない。
+- **書き込み先の限定**: `deny` は `ask` と `allow` より勝つため、「書いてよい場所以外をすべて拒否する」規則は1つでは書けない（`["**"]` を `deny` にすると、書いてよい場所も拒否される）。書いてよい場所を `allow` または `ask` にし、保護する場所を列挙して `deny` にする。列挙から漏れた場所に書かないことは、本文の実行境界でも書く。
+- 保護する場所の列挙には、読み取り専用の対象に加えて、`.kiro/**`、入口のファイル（`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`README.md`）、`PROJECT.md` を含める。
+
 ```yaml
 permissions:
   rules:
+    - capability: fs_read
+      match: ["**"]
+      effect: allow
+    - capability: fs_read
+      match: ["**/.env*", "**/*.key", "**/*.pem", "**/token.json", "**/*secret*"]
+      effect: deny
+    - capability: fs_write
+      match: ["reports/**"]
+      effect: ask
+    - capability: fs_write
+      match: [".kiro/**", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md", "PROJECT.md"]
+      effect: deny
     - capability: shell
       match: ["**"]
       effect: deny
 ```
+
+この例の `reports/` は、書いてよい場所の例である。実際の場所と保護する場所は、タスクに合わせて決める。
 
 ## `tools`（必須）
 
