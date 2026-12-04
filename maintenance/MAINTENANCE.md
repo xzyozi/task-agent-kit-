@@ -1,16 +1,44 @@
 # テンプレート自体の保守
 
-このリポジトリの原本を保守する場合は、`SETUP.md` を実行しない。変更前に次を確認する。
+このリポジトリの原本を保守する場合は、`SETUP.md` を実行しない。
 
-- `AGENTS.md`、`SETUP.md`、`references/`、`templates/`、`maintenance/` の参照パスが実在する。
-- 中身を持つプレースホルダ（二重波括弧で囲んだ、空でない文字列）が、`PROJECT.md` と `templates/` 以外に残っていない。他の文書で言及する場合は、中身のない二重波括弧だけで書く。
-- 特定ドメインのサーバ、パス、コマンドを雛形や参照文書に持ち込んでいない。
+## 変更前の確認
+
+### 機械的な確認（スクリプト）
+
+次のコマンドで、まとめて確認する。変更しない。エラーがあれば、終了コードが 1 になる。
+
+```text
+python maintenance/check.py
+```
+
+確認する項目は、次のとおり。詳しくは `maintenance/check.py` の冒頭に書いてある。
+
+- 文字コード（UTF-8、BOM なし）と改行（LF）。
+- 中身を持つプレースホルダ（二重波括弧で囲んだ、空でない文字列）が、`PROJECT.md`（状態が `template` の間）と `templates/` 以外に残っていない。他の文書で言及する場合は、中身のない二重波括弧だけで書く。バッククォートで囲んだ表記は、言及として扱う。
 - `SETUP.md` への言及は、`SETUP.md` 自身、`AGENTS.md`、`README.md`、`references/skills.md` の同梱表、`maintenance/` に限る。それ以外の参照文書に書くと、`SETUP.md` の削除後に参照先が失われる。
+- 文書がバッククォートで参照する、`references/`、`templates/`、`maintenance/` と、入口のファイルのパスが実在する。
+- agent と skill の定義、雛形の frontmatter が、YAML として不正でない（バッククォートや `@` で始まる値、引用符のない「: 」）。必須のキー（Kiro の定義は `name`、`description`、`tools`）がある。
+- `match` と `exclude` が、リスト形式である。文書の YAML の例も対象にする。
+- Markdown の表の列幅が揃っている（警告）。
+- Python ファイルの構文が正しい。`ruff` があれば、その指摘も警告として出す。
+
+PR の本文の「検証」欄には、`python maintenance/check.py --format pr` の出力を使える。
+
+### 人が確認する項目（自動化しない）
+
+- 特定ドメインのサーバ、パス、コマンドを、雛形や参照文書に持ち込んでいない。
+- 文書の主張が、公式文書と合っている。確認した日付と確認元を書く。
+- 他の文書との意味の整合（矛盾、古い記述）。
+- IDE での操作（agent の選択、承認、新しいチャットでの動作）。
 
 ## ブランチと PR
 
 - 統合先は `develop` とする。作業ブランチは `develop` から作成し、PR の base も `develop` にする。
 - `main` への反映は、`develop` から `main` への PR で行う。作業ブランチから `main` へ直接 PR を出さない。
+- 作業ブランチは、追跡先を `develop` にしない（`git switch -c <名前> origin/develop` は、追跡先が `origin/develop` になる）。`git switch --no-track -c <名前> origin/develop` で作り、push は `git push -u origin <名前>:refs/heads/<名前>` のように、送り先を明示する。
+- PR の本文の骨格は、`python maintenance/pr_draft.py --base origin/develop` で作る。コミットの件名と本文、変更ファイル、`check.py` の結果から、概要、変更内容、検証、補足を埋める。「変更しないもの」とタイトルの要約は、人が書く。`Closes #N` が、base が既定のブランチでないために効かない場合と、追跡先が base になっている場合は、「補足」に注意が出る。
+- PR では、`.github/workflows/check.yml` が、`check.py` を実行する（`maintenance/check.py` がない配布先では、改行コードと BOM だけを確認する）。
 
 ## 変更後の動作確認
 

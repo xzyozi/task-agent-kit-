@@ -24,6 +24,7 @@
 | `references/`                      | agent が参照する正本（agent 定義の構造、共通の安全規約など） |
 | `templates/`                       | 穴埋めして使う agent 定義・skill の雛形                      |
 | `maintenance/`                     | テンプレート自体の保守用。通常の作業では読まない             |
+| `.github/workflows/`               | PR での機械的な確認（保守用の確認と、改行・BOM の確認）      |
 | `.gitattributes` / `.editorconfig` | 改行 LF・文字コード UTF-8 を機械的に固定する設定             |
 
 Kiro と Codex は `AGENTS.md` を直接読む。
