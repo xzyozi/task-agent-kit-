@@ -68,7 +68,8 @@ Kiro IDE 1.6.32 で、検証用の agent（`fs_write` を `["**"]` で `ask`、`
 
 - `reports/` の外への `fs_write` は `deny` と判定され、確認なしで拒否された。`ask` より `deny` が勝った。
 - `reports/` の中への `fs_write` は `exclude` で `deny` から外れて `ask` と判定され、利用者の承認の後に書き込まれた。
-- `fs_read` を `["**"]` で `allow`、`"**/.env*"` などを `deny` にした agent では、ルート直下の `.env.test` の読み取りが、確認なしで拒否された。拒否の理由には、agent の定義の規則（`Source: agent-profile`）が示された。
+- `fs_read` を `["**"]` で `allow`、`"**/.env*"` などを `deny` にした agent では、ルート直下の `.env.test` の読み取りが、確認なしで拒否された。拒否の理由には、agent の定義の規則（`Source: agent-profile`）が示された。同じ agent で、`README.md` は確認なしで読み取れた。
+- `tools` に `shell` を含め、`shell` を `["**"]` で `deny` にした agent では、コマンドの実行（ツール名 `run_command`）が確認なしで拒否され、実行されなかった。
 - 本文で書き込みを禁止した agent では、agent がツールを呼ぶ前に断ることがある。その場合、権限の設定は判定に使われない。権限の設定を確かめるときは、本文で判断させない検証用の agent を使う。
 
 ## `tools`（必須）
