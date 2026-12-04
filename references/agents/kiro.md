@@ -64,11 +64,35 @@ permissions:
       exclude: ["reports/**"]
       effect: deny
     - capability: shell
-      match: ["**"]
+      match: ["*"]
       effect: deny
 ```
 
 この例の `reports/` は、書いてよい場所の例である。実際の場所は、タスクに合わせて決める。`exclude` もリストで書く。
+
+### シェルの規則の組み方
+
+- **パターン**: シェル（`shell`）のパターンでは、`*` は任意の文字列に当たる。`**`、`?`、文字クラスは使えない（公式文書「Permissions」。確認日 2026-12-04）。ファイルのパス（`fs_read`、`fs_write`）の規則とは、書き方が違う。全体に当てるには、`["*"]` と書く。Kiro IDE 1.6.32 の試用で、`["**"]` の `deny` も実行を拒否したが、公式文書が使えるとしているのは `*` だけなので、`*` を使う。
+- **特定のコマンドだけを許可する**: `deny` は `allow` に勝つため、「許可するコマンド以外をすべて拒否する」は、ファイルの書き込みと同じく、`deny` を `["*"]` にして、許可するコマンドを `exclude` で除く。許可するコマンドは、別の `allow` の規則にも書く。コマンドは、必要な形だけに絞る（`git branch *` ではなく、`git branch --show-current`）。
+- **許可したコマンドから書き込める抜け道を塞ぐ**: 読み取りのコマンドでも、オプションやリダイレクトでファイルを書ける。例: `git diff ... --output=<ファイル>`、`git diff ... > <ファイル>`。許可するパターン（`git diff *`）は、これらにも当てはまる。`--output` を含むもの（`git * --output*`）と、`>` を含むもの（`*>*`）は、別の `deny` で拒否する。
+- **複合コマンド**: 公式文書では、`;`、`&&`、`||`、`|` でつないだコマンドは、分割して、それぞれ判定される。リダイレクト（`>`）の扱いは、公式文書に書かれていない。コマンドは1回に1つだけ実行する、と本文にも書く。
+
+```yaml
+permissions:
+  rules:
+    - capability: shell
+      match: ["git branch --show-current", "git status --short", "git diff *", "git log *"]
+      effect: allow
+    - capability: shell
+      match: ["*"]
+      exclude: ["git branch --show-current", "git status --short", "git diff *", "git log *"]
+      effect: deny
+    - capability: shell
+      match: ["git * --output*", "*>*"]
+      effect: deny
+```
+
+この例は、読み取り専用の `git` コマンドだけを許可する agent の定義を、公式文書の説明から組んだものである。Kiro IDE 1.6.32 で、この構成の agent の定義が読み込まれることは確認した。許可したコマンドが実行できること、`--output` やリダイレクトが拒否されることは、実機では確認していない。実際に使う前に、本文で断られにくい依頼（許可外のコマンドを、そのまま実行させる依頼）で確かめる。
 
 確認元は、Kiro の公式文書「Permissions」（`https://kiro.dev/docs/permissions.md`）。確認日は 2026-12-04。公式文書では、`deny` > `ask` > `allow` の順で、scope の間に優先はなく、最も厳しい結果が勝つ（deny-overrides）。
 
@@ -77,7 +101,7 @@ Kiro IDE 1.6.32 で、検証用の agent（`fs_write` を `["**"]` で `ask`、`
 - `reports/` の外への `fs_write` は `deny` と判定され、確認なしで拒否された。`ask` より `deny` が勝った。
 - `reports/` の中への `fs_write` は `exclude` で `deny` から外れて `ask` と判定され、利用者の承認の後に書き込まれた。
 - `fs_read` を `["**"]` で `allow`、`"**/.env*"` などを `deny` にした agent では、ルート直下の `.env.test` の読み取りが、確認なしで拒否された。拒否の理由には、agent の定義の規則（`Source: agent-profile`）が示された。同じ agent で、`README.md` は確認なしで読み取れた。
-- `tools` に `shell` を含め、`shell` を `["**"]` で `deny` にした agent では、コマンドの実行（ツール名 `run_command`）が確認なしで拒否され、実行されなかった。
+- `tools` に `shell` を含め、`shell` を `["**"]` で `deny` にした agent では、コマンドの実行（ツール名 `run_command`）が確認なしで拒否され、実行されなかった。シェルの規則は、公式文書に従い、次の「シェルの規則の組み方」のとおり `*` で書く。
 - 本文で書き込みを禁止した agent では、agent がツールを呼ぶ前に断ることがある。その場合、権限の設定は判定に使われない。権限の設定を確かめるときは、本文で判断させない検証用の agent を使う。
 
 ## `tools`（必須）

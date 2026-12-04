@@ -95,7 +95,7 @@
    - 対象プロジェクトの概要（`PROJECT.md` の要約）へ書き換える。
    - テンプレートとしての説明だけを除去する。除去するのは、`SETUP.md` への言及、このリポジトリ自体がテンプレートである旨の記述、`PROJECT.md` が穴埋め対象である旨の記述。
    - そのまま残す。
-4. `maintenance/` を削除するかをユーザーに確認する。削除する場合は、`maintenance/` と、`AGENTS.md` の `maintenance/` に関する行（読み取りルールと正本の各1行）と、`README.md` に `maintenance/` に関する記述が残っていれば、その記述も削除する。残す場合は、何もしない。
+4. `maintenance/` を削除するかをユーザーに確認する。削除する場合は、`maintenance/` と、`AGENTS.md` の `maintenance/` に関する行（読み取りルールと正本の各1行）と、`README.md` に `maintenance/` に関する記述が残っていれば、その記述も削除する。残す場合は、何もしない。ただし、`maintenance/` の中の文書には、削除された `SETUP.md` を指す記述が残る（例: `maintenance/MAINTENANCE.md` の確認項目、`maintenance/README.md`）。これらはテンプレート自体の保守のための記述で、配布先では不要である。残すと決めたユーザーに、この点を一言伝える。
 5. `PROJECT.md` の状態を `configured` に更新する。
 6. `SETUP.md` を削除する。
 
