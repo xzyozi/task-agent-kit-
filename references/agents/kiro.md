@@ -34,7 +34,7 @@ frontmatter は YAML である。値が YAML として不正だと、Kiro はそ
 
 権限は最小にする。読み取りだけで足りるタスクには、書き込みと実行の権限を与えない。すべてを `ask` にすると承認が増えて使いにくくなるため、安全に確認できる操作は `allow` にする。
 
-`capability` の名前は、`shell`、`fs_write`、`fs_read` を使う。ほかの名前は、Kiro の公式の権限文書で実在を確認してから使う。
+`capability` の名前は、`shell`、`fs_write`、`fs_read` を使う。親 agent が子を起動する規則には、`subagent` を使う（「subagent への委譲」を参照）。ほかの名前は、Kiro の公式の権限文書で実在を確認してから使う。
 
 規則に書くプロパティは、`capability`、`match`、`effect` と、必要な場合の `exclude` だけにする。
 
