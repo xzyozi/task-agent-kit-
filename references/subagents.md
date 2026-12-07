@@ -2,7 +2,7 @@
 
 親 agent（オーケストレーター）が依頼を分類・分解し、専門 subagent に委譲し、結果を検証・統合するための、ツール非依存の規則。ツール固有の配置先・キー・権限は `references/agents/` のツール別の文書に書く。この文書には書かない。
 
-親 agent と subagent の本文は、`references/agent-anatomy.md` の本文構造に従う。雛形は `templates/orchestrator.md` と `templates/subagent.md`。
+親 agent と subagent の本文は、`references/agent-anatomy.md` の本文構造に従う。雛形は `templates/orchestrator.md` と `templates/subagent.md`。ツールによっては、親専用の定義ファイルを生成しない。その場合の親の規則の置き場所は、`references/agents/` のツール別の文書に従う。
 
 ## 責務の分担
 
