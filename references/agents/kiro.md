@@ -20,9 +20,10 @@ frontmatter は YAML である。値が YAML として不正だと、Kiro はそ
 
 使うキーは、この表にあるものだけにする。表にないキーは、公式の仕様で実在を確認できるまで使わない。
 
-| 使うキー                                                                   | 権限の制御場所                                                      |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `tools`、`excludedTools`、`includeMcpJson`、`includePowers`、`permissions` | agent 内の `permissions.rules`（`capability` / `match` / `effect`） |
+| 使うキー                                                                           | 権限の制御場所                                                      |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `name`、`description`（必須）                                                      | 権限には関与しない                                                  |
+| `tools`（必須）、`excludedTools`、`includeMcpJson`、`includePowers`、`permissions` | agent 内の `permissions.rules`（`capability` / `match` / `effect`） |
 
 ## 権限の書き方
 
