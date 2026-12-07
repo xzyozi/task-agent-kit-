@@ -16,8 +16,8 @@ python maintenance/check.py
 
 - 文字コード（UTF-8、BOM なし）と改行（LF）。
 - 中身を持つプレースホルダ（二重波括弧で囲んだ、空でない文字列）が、`PROJECT.md`（状態が `template` の間）と `templates/` 以外に残っていない。他の文書で言及する場合は、中身のない二重波括弧だけで書く。バッククォートで囲んだ表記は、言及として扱う。
-- `SETUP.md` への言及は、`SETUP.md` 自身、`AGENTS.md`、`README.md`、`references/skills.md` の同梱表、`maintenance/` に限る。それ以外の参照文書に書くと、`SETUP.md` の削除後に参照先が失われる。
-- 文書がバッククォートで参照する、`references/`、`templates/`、`maintenance/` と、入口のファイルのパスが実在する。
+- `SETUP.md` への言及は、`SETUP.md` 自身、`AGENTS.md`、`README.md`、`references/skills.md` の同梱表、`maintenance/` に限る。それ以外の参照文書に書くと、`SETUP.md` の削除後に参照先が失われる。削除後は、言及が残っている行をすべて報告する。
+- 文書がバッククォートで参照する、`references/`、`templates/`、`maintenance/` と、入口のファイルのパスが実在する。`PROJECT.md` の状態が `configured` の場合は、`maintenance/` を削除してよいため、`maintenance/` への参照が実在しないときは警告にとどめる。
 - agent と skill の定義、雛形の frontmatter が、YAML として不正でない（バッククォートや `@` で始まる値、引用符のない「: 」）。必須のキー（Kiro の定義は `name`、`description`、`tools`）がある。
 - `match` と `exclude` が、リスト形式である。文書の YAML の例も対象にする。
 - Markdown の表の列幅が揃っている（警告）。
