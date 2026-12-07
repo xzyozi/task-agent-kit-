@@ -6,6 +6,7 @@
     placeholder  中身を持つ二重波括弧のプレースホルダが、許可された場所の外にないこと
     setup        SETUP.md への言及が、状態に応じた許可範囲に収まっていること
     paths        文書がバッククォートで参照する、リポジトリ内のパスが実在すること
+                 （状態が configured の間は、maintenance/ への参照は警告）
     frontmatter  agent・skill の定義と雛形の frontmatter が、YAML として不正でないこと
     list-form    match と exclude がリスト形式であること（文書の例を含む）
     table        Markdown の表の列幅（全角を2とする）が揃っていること（警告）
@@ -247,28 +248,28 @@ def check_setup(ctx: Context) -> None:
     for rel in ctx.md_files:
         if "SETUP.md" not in ctx.text(rel):
             continue
-        line = next(
-            (
-                n
-                for n, ln in enumerate(ctx.text(rel).splitlines(), 1)
-                if "SETUP.md" in ln
-            ),
-            1,
-        )
-        if ctx.mode == "template" and setup_exists:
-            if not rel.startswith(SETUP_ALLOWED):
+        # 該当する行をすべて報告する（最初の1行だけだと、直した後に次の行が現れる）
+        for no, line in enumerate(ctx.text(rel).splitlines(), 1):
+            if "SETUP.md" not in line:
+                continue
+            if ctx.mode == "template" and setup_exists:
+                if not rel.startswith(SETUP_ALLOWED):
+                    ctx.add(
+                        "error",
+                        "setup",
+                        rel,
+                        no,
+                        "SETUP.md への言及が許可範囲の外にある（SETUP.md の削除後に参照先が失われる）",
+                    )
+            elif not setup_exists:
+                level = "warning" if rel.startswith("maintenance/") else "error"
                 ctx.add(
-                    "error",
+                    level,
                     "setup",
                     rel,
-                    line,
-                    "SETUP.md への言及が許可範囲の外にある（SETUP.md の削除後に参照先が失われる）",
+                    no,
+                    "削除された SETUP.md への言及が残っている",
                 )
-        elif not setup_exists:
-            level = "warning" if rel.startswith("maintenance/") else "error"
-            ctx.add(
-                level, "setup", rel, line, "削除された SETUP.md への言及が残っている"
-            )
 
 
 # ------------------------------------------------------------------- paths
@@ -295,7 +296,13 @@ def check_paths(ctx: Context) -> None:
                     continue
                 if token == "SETUP.md" and not setup_exists:
                     continue  # setup チェックが扱う
-                ctx.add("error", "paths", rel, no, f"参照先が存在しない: {token}")
+                # 運用開始後は maintenance/ が削除されていてよい。引用や説明の参照は警告にとどめる
+                level = (
+                    "warning"
+                    if ctx.mode == "configured" and token.startswith("maintenance")
+                    else "error"
+                )
+                ctx.add(level, "paths", rel, no, f"参照先が存在しない: {token}")
 
 
 # ------------------------------------------------------------- frontmatter
