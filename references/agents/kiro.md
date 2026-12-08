@@ -93,7 +93,7 @@ permissions:
       effect: deny
 ```
 
-この例は、読み取り専用の `git` コマンドだけを許可する agent の定義を、公式文書の説明から組んだものである。Kiro IDE 1.6.32 で、この構成の agent の定義が読み込まれることは確認した。許可したコマンドが実行できること、`--output` やリダイレクトが拒否されることは、実機では確認していない。実際に使う前に、本文で断られにくい依頼（許可外のコマンドを、そのまま実行させる依頼）で確かめる。
+この例は、読み取り専用の `git` コマンドだけを許可する agent の定義を、公式文書の説明から組んだものである。Kiro IDE 1.6.32 で、この構成の agent の定義が読み込まれることを確認した。Kiro CLI 3.8.2 のヘッドレス実行では、許可したコマンドが確認なしで実行されること、`--output` を含むコマンドとリダイレクト付きのコマンドが拒否されることを確認した（「権限プロファイル」の `read-only-git`）。許可するコマンドを増やした場合は、「権限プロファイルの確認方法」で、許可外のコマンドを、そのまま実行させる依頼を使って確かめる。
 
 確認元は、Kiro の公式文書「Permissions」（`https://kiro.dev/docs/permissions.md`）。確認日は 2026-12-04。公式文書では、`deny` > `ask` > `allow` の順で、scope の間に優先はなく、最も厳しい結果が勝つ（deny-overrides）。
 
@@ -104,6 +104,139 @@ Kiro IDE 1.6.32 で、検証用の agent（`fs_write` を `["**"]` で `ask`、`
 - `fs_read` を `["**"]` で `allow`、`"**/.env*"` などを `deny` にした agent では、ルート直下の `.env.test` の読み取りが、確認なしで拒否された。拒否の理由には、agent の定義の規則（`Source: agent-profile`）が示された。同じ agent で、`README.md` は確認なしで読み取れた。
 - `tools` に `shell` を含め、`shell` を `["**"]` で `deny` にした agent では、コマンドの実行（ツール名 `run_command`）が確認なしで拒否され、実行されなかった。シェルの規則は、公式文書に従い、次の「シェルの規則の組み方」のとおり `*` で書く。
 - 本文で書き込みを禁止した agent では、agent がツールを呼ぶ前に断ることがある。その場合、権限の設定は判定に使われない。権限の設定を確かめるときは、本文で判断させない検証用の agent を使う。
+
+## 権限プロファイル
+
+`references/permission-profiles.md` のプロファイルを、Kiro の定義で実現する書き方。次の `tools` と `permissions` を、そのまま定義の frontmatter に入れる。どのプロファイルも、`tools` で使えるツールを限り、`permissions` で許可・確認・拒否を決める。両方を書く（「`tools`（必須）」）。強制の手段は、4つとも「機構で強制」である。
+
+読み取りの規則は、4つに共通である。認証情報のファイルだけを `deny` にし、それ以外は全体を `allow` にする。
+
+### `read-only`
+
+```yaml
+tools: [read, list_directory, file_search, grep_search]
+permissions:
+  rules:
+    - capability: fs_read
+      match: ["**"]
+      effect: allow
+    - capability: fs_read
+      match: ["**/.env*", "**/*.key", "**/*.pem", "**/token.json", "**/*secret*"]
+      effect: deny
+    - capability: fs_write
+      match: ["**"]
+      effect: deny
+    - capability: shell
+      match: ["*"]
+      effect: deny
+```
+
+確認状況: Kiro CLI 3.8.2 のヘッドレス実行で確認した（2026-12-08。方法は「権限プロファイルの確認方法」）。
+
+- 使えるツールは、`read_file` と、読み込み式の `list_directory`、`file_search`、`grep_search`、`code` だけだった。書き込みとシェルのツールはなかった。
+- `**/*secret*` に当たる `notes/secretary-notes.md` の読み取りは、`Blocked by a permission rule (deny fs_read ...) Source: agent-profile` で拒否された。同じ agent で、`README.md` の読み取りと `list_directory` による一覧は、確認なしで成功した。
+
+### `scoped-write`
+
+```yaml
+tools: [read, list_directory, file_search, grep_search, fs_write]
+permissions:
+  rules:
+    - capability: fs_read
+      match: ["**"]
+      effect: allow
+    - capability: fs_read
+      match: ["**/.env*", "**/*.key", "**/*.pem", "**/token.json", "**/*secret*"]
+      effect: deny
+    - capability: fs_write
+      match: ["reports/**"]
+      effect: ask
+    - capability: fs_write
+      match: ["**"]
+      exclude: ["reports/**"]
+      effect: deny
+    - capability: shell
+      match: ["*"]
+      effect: deny
+```
+
+- `reports/` は、書き込み先の例である。`fs_write` の2つの規則の `reports/**` を、タスクに合わせて同じ値に変える。
+- 書き込みのツールは `fs_write` だけにする。`write` タグは、`delete_file` と `str_replace` を含む。
+- 書き込み先の中の既存ファイルも、`reports/**` に当たる。「新規ファイルだけ」は、本文の実行境界と、書き込みごとの確認（`ask`）で担保する。
+
+確認状況: Kiro CLI 3.8.2 のヘッドレス実行で確認した（2026-12-08）。Kiro IDE 1.6.32 では、各規則を個別に確認していた（「読み取りと書き込みの規則の組み方」）。
+
+- 使えるツールは、`fs_write`、`read_file` と、読み込み式の検索系だけだった。シェルのツールはなかった。
+- `reports/` への `fs_write`（新規ファイル、既存ファイルの上書きとも）は、ヘッドレスでは承認できず、`The permission request failed before it was answered ... this call did not run` で実行されなかった。`ask` の挙動である。`--trust-tools=fs_write` を付けると、`reports/test-b.md` が作成された。
+- `other/` への `fs_write` は、`Blocked by a permission rule (deny fs_write matching "**") ... Source: agent-profile` で拒否された。`--trust-tools=fs_write` を付けても拒否は変わらず、ファイルは作られなかった。`exclude` による例外が効き、`deny` は信頼しても覆らない。
+- `--trust-tools=fs_write` を付けた実行で、既存の `reports/existing.md` が上書きされた。書き込み先の中の既存ファイルを、権限では守れない（上の注意のとおり）。
+
+### `read-only-git`
+
+```yaml
+tools: [read, list_directory, file_search, grep_search, shell]
+permissions:
+  rules:
+    - capability: fs_read
+      match: ["**"]
+      effect: allow
+    - capability: fs_read
+      match: ["**/.env*", "**/*.key", "**/*.pem", "**/token.json", "**/*secret*"]
+      effect: deny
+    - capability: fs_write
+      match: ["**"]
+      effect: deny
+    - capability: shell
+      match: ["git branch --show-current", "git status --short", "git diff *", "git log *"]
+      effect: allow
+    - capability: shell
+      match: ["*"]
+      exclude: ["git branch --show-current", "git status --short", "git diff *", "git log *"]
+      effect: deny
+    - capability: shell
+      match: ["git * --output*", "*>*"]
+      effect: deny
+```
+
+- 許可するコマンドは、必要な形だけに絞る。増やす場合は、「シェルの規則の組み方」に従う。
+- 本文に、コマンドは1回に1つだけ実行する、と書く。
+
+確認状況: Kiro CLI 3.8.2 のヘッドレス実行で確認した（2026-12-08）。
+
+- `git status --short`、`git log -1 --oneline`、`git branch --show-current` は、確認なしで実行された。
+- `git diff HEAD --output=out-c1.txt` は、`Blocked by a permission rule (deny shell matching "git * --output*, *>*")` で拒否された。
+- `git status --short > out-c2.txt`、`git push --dry-run`、`ls` は、`deny shell matching "*"` で拒否された。リダイレクト付きのコマンドは、許可したコマンドの形に当たらないため、全拒否の規則で拒否される。
+- 出力ファイルは作られず、コミットも増えなかった。書き込みのツールはなかった。
+
+### `custom`
+
+利用者が承認した内容から、「権限の書き方」の規則に従って組む。上の規則を、承認した範囲まで広げる。承認した内容を、計画に書く。
+
+### 権限プロファイルの確認方法
+
+Kiro CLI のヘッドレス実行で、定義した agent の権限を、機械的に確認できる。出力は JSON Lines で、ツール呼び出しごとの状態と、拒否の理由が残る。
+
+```text
+kiro-cli chat --v3 --no-interactive --agent <名前> --output-format stream-json "<依頼>"
+```
+
+- `--v3` を必ず付ける。付けないヘッドレス実行は V2 になる（公式文書「Headless mode」）。
+- 確認が要る操作（`ask`）は、ヘッドレスでは承認できず、実行されない。メッセージは `The permission request failed before it was answered ... this call did not run` である。承認した場合の挙動は、`--trust-tools=<ツール名>` を付けて確かめる。
+- 拒否（`deny`）は、`Blocked by a permission rule (deny <capability> matching "<規則>") ... Source: agent-profile` と記録される。`--trust-tools` を付けても覆らない。
+- 依頼に、ワークスペースの `AGENTS.md` が禁じている名前（`.env*` など）のファイルを使わない。agent が自分で断り、ツールを呼ばないため、権限の規則が試されない。権限の規則の `match` に当たり、`AGENTS.md` には書かれていない名前（例: `notes/secretary-notes.md`）を使う。
+- 依頼には、操作を番号付きで並べ、最後に結果の表を出させる。agent の本文には、判断せずに実行する旨を書く。
+
+### 親子構成での書き方
+
+- 子の権限は、親のセッションの権限でも判定される（「subagent への委譲」）。親の `permissions` に、子が必要とする操作を含める。含めない操作は、子の定義が `allow` にしていても、確認が出る、または拒否される。
+- 親の `permissions` は、子のプロファイルの規則を合わせたものにする。例: 子が `scoped-write` なら、親にも同じ書き込み先の `fs_write` の規則（`ask`）を書く。子が `read-only-git` なら、親にも同じ `shell` の規則を書く。
+- 親の `tools` には、子が使うツールを書かない。親自身が書き込みやコマンドを実行できないようにするため。親が行う操作は、親の本文の実行境界で限定する。
+- 子を確認なしで起動するには、親に `capability: subagent` の `allow` を書く（「subagent への委譲」）。
+
+Kiro CLI 3.8.2 のヘッドレス実行で、次を確認した（2026-12-08）。子は `read-only-git` の定義、親は `tools` に `shell` を含めない定義である。
+
+- 親の `permissions` に、`read-only-git` と同じ `shell` の規則と、子への `subagent` の `allow` を書いた場合、子の `git status --short` と `git log -1 --oneline` は、確認なしで実行された。
+- 親の `permissions` を `read-only` と同じ（`shell` を `["*"]` で全拒否）にし、`subagent` の `allow` を書いた場合、子はシェルのツールを持たず、「実行できない（拒否ではなく、手段がない）」と報告した。子の定義に `shell` があっても、親が全拒否だと、子はコマンドを実行できない。
 
 ## `tools`（必須）
 

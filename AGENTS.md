@@ -36,6 +36,7 @@
 - 共通の安全規約: `references/safety-baseline.md`
 - agent 定義の構造: `references/agent-anatomy.md`
 - ツール別の配置先・キー・権限: `references/agents/`（`kiro.md`、`claude-code.md`、`gemini-cli.md`、`codex-cli.md`）
+- 権限プロファイル（ツール共通の定義）: `references/permission-profiles.md`
 - skill の扱いと配置先: `references/skills.md`
 - 雛形: `templates/`
 - テンプレート自体の保守: `maintenance/`（保守用の文書と skill。配布先では削除してよい）
