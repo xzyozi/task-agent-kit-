@@ -23,14 +23,28 @@
 
 `templates/skill.md` から生成する skill は、4ツールとも `<name>/SKILL.md` の形式で共通する。frontmatter は `name` と `description` だけを使う。配置先は、利用者が使うツールに合わせる。使うツールが不明な場合は、推測せず利用者に確認する。
 
-| ツール      | 配置先                           |
-| ----------- | -------------------------------- |
-| Kiro        | `.kiro/skills/<name>/SKILL.md`   |
-| Claude Code | `.claude/skills/<name>/SKILL.md` |
-| Gemini CLI  | `.agents/skills/<name>/SKILL.md` |
-| Codex CLI   | `.agents/skills/<name>/SKILL.md` |
+| ツール      | プロジェクトの配置先             | 個人用の配置先（全プロジェクトで使う） |
+| ----------- | -------------------------------- | -------------------------------------- |
+| Kiro        | `.kiro/skills/<name>/SKILL.md`   | `~/.kiro/skills/<name>/SKILL.md`       |
+| Claude Code | `.claude/skills/<name>/SKILL.md` | `~/.claude/skills/<name>/SKILL.md`     |
+| Gemini CLI  | `.agents/skills/<name>/SKILL.md` | `~/.agents/skills/<name>/SKILL.md`     |
+| Codex CLI   | `.agents/skills/<name>/SKILL.md` | `~/.agents/skills/<name>/SKILL.md`     |
 
-Gemini CLI は `.gemini/skills/` も読むが、Codex CLI と共通にするため `.agents/skills/` を使う。複数のツールを併用する場合は、使うツールごとの配置先に生成し、すべてのパスを `PROJECT.md` の「Canonical locations」に記録する。
+確認元は、各ツールの公式文書。確認日は 2026-12-08。実機で確認したのは Kiro CLI 3.8.2（ヘッドレス実行）だけで、`.kiro/skills/` と `.agents/skills/` の workspace の skill が読み込まれた。個人用の配置先、Claude Code、Gemini CLI、Codex CLI は、公式文書の記述にもとづき、実機では確認していない。
+
+| ツール      | 公式文書                                      |
+| ----------- | --------------------------------------------- |
+| Kiro        | `https://kiro.dev/docs/skills.md`             |
+| Claude Code | `https://code.claude.com/docs/en/skills`      |
+| Gemini CLI  | `https://geminicli.com/docs/cli/skills/`      |
+| Codex CLI   | `https://learn.chatgpt.com/docs/build-skills` |
+
+- Gemini CLI は、`.gemini/skills/` と `~/.gemini/skills/` も読む。Codex CLI と共通にするため、`.agents/skills/` を使う。
+- Kiro CLI 3.7.1 以降は、`.agents/skills/` と `~/.agents/skills/` も読む。同名の skill がある場合は、`.kiro/skills/` が優先される。Gemini CLI、Codex CLI、Kiro CLI（3.7.1 以降）だけを使う場合は、`.agents/skills/` の1か所に置けば足りる。Kiro IDE が `.agents/skills/` を読むかは、公式文書に書かれていないため、未確認である。
+- Claude Code が `.agents/skills/` を読むという記述は、公式文書で確認できていない。Claude Code を使う場合は、`.claude/skills/` にも生成する。
+- Kiro の公式文書は、custom agent が skill を既定では読み込まず、`resources` に `skill://` で指定する必要があると説明している。Kiro CLI 3.8.2 の実機では、`resources` を書かない custom agent も、workspace の `.kiro/skills/` と `.agents/skills/` の skill を読み込んだ（`references/agents/kiro.md` の「skill を使う agent」）。
+
+複数のツールを併用する場合は、使うツールごとの配置先に生成し、すべてのパスを `PROJECT.md` の「Canonical locations」に記録する。
 
 ## 規則
 
