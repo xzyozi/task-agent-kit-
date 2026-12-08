@@ -10,8 +10,9 @@
 
 1. このリポジトリを clone する（または「Use this template」で新規リポジトリを作る）。
 2. clone したプロジェクトのルートを agent で開く。`AGENTS.md` が `SETUP.md` の実行を指示する。
-3. `SETUP.md` の質問に答える。agent が `PROJECT.md` と agent 定義を生成する。
-4. 承認すると `SETUP.md` が削除され、`PROJECT.md` の状態が `configured` になる。
+3. やりたいこと（消化したいタスク、その対象、完了の状態）を伝える。agent が、権限、単体か親子か、名前などを決めて、由来つきの計画を示す。
+4. 計画を承認すると、agent が `PROJECT.md` と agent 定義を生成し、検証する。
+5. 完了の承認をすると `SETUP.md` が削除され、`PROJECT.md` の状態が `configured` になる。
 
 ## 構成
 
