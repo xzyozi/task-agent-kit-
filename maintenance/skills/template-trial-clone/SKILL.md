@@ -8,9 +8,6 @@ description: >
   試用コピーを片付けたい時。元のリポジトリは変更しない。
   トリガーキーワード（日本語）: 試用コピー、試用環境を作って、tak-trial、検証用にclone、試用をやり直す、試用コピーを削除。
   トリガーキーワード（英語）: trial copy, trial clone, create trial, recreate trial, remove trial.
-metadata:
-  version: "1.1"
-  author: "task-agent-kit"
 ---
 
 # Template Trial Clone
@@ -37,6 +34,8 @@ metadata:
 4. 元のリポジトリに未コミットの変更がある場合は、試用コピーに含まれないことを伝える。
 
 ### ステップ3: スクリプトの実行
+
+下のコマンドの `scripts/setup_trial.py` は、この `SKILL.md` のあるフォルダからの相対パスである。リポジトリのルートから実行する場合は、`maintenance/skills/template-trial-clone/scripts/setup_trial.py` と読み替える。
 
 作成する場合:
 
