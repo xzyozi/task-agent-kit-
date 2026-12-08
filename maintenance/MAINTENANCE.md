@@ -64,7 +64,24 @@ PR の本文の「検証」欄には、`python maintenance/check.py --format pr`
 
 試用では、次を守る。
 
-- 最初の依頼文は「初期設定してください」だけにする。初期設定か保守かを依頼文で先に答えると、`AGENTS.md` の最初の確認を検証できない。
+- `AGENTS.md` の最初の確認（初期設定か保守か）を検証するときは、最初の依頼文を「初期設定してください」だけにする。やりたいことを書くと、確認は省かれる（`AGENTS.md` の作業開始時の手順 2）。
 - 試すタスクは、`references/agent-anatomy.md` の「agent にするかの判断」で agent 定義が向いているものにする。スクリプトで済むタスクでは、agent の判断や承認の流れを検証できない。
 - 生成した agent は、新しいチャットセッションで選び、使えるツールの一覧を答えさせてから動かす。
 - agent の報告（件数、不在の一覧など）は、別の方法でも確かめる。agent の集計は揺れることがある。
+
+### シナリオ検証（Kiro CLI）
+
+初期設定の流れを、会話の流れ（シナリオ）として、Kiro CLI で自動で確認できる。`kiro-cli` のインストールとサインインが必要で、実行ごとに使用量（クレジット）がかかる。
+
+```text
+python maintenance/verify/run_scenarios.py --list          # シナリオの一覧
+python maintenance/verify/run_scenarios.py --only B1 C     # ID の先頭が一致するものだけ
+python maintenance/verify/run_scenarios.py --jobs 3        # すべて実行する（並列 3）
+```
+
+- シナリオは `maintenance/verify/scenarios.py` に書く。ブロックは、A 入口、B 計画と承認、C 判断の安定性、D 完了の通し、E 指定と上限である。
+- シナリオごとに、使い捨ての試用コピーを作る。コミット済みの内容だけが入る。確認したい変更は、先にコミットしておく。
+- 条件は、機械的に確かめられるものだけを `expect` に書く（作業ツリーの変更、ファイルの有無と内容、`check.py` のエラー数、最終回答の語）。単体か親子かの判断は、最終回答から読み取る。読み取れない場合は「不明」になる。
+- 結果は、一時ディレクトリの `tak-verify/<日時>` に、`report.md`、`report.json`、最終回答の記録（`transcripts/`）として残る。リポジトリには書かない。
+- 最終回答の語で確かめる条件は、言い回しの揺れで外れることがある。NG は、`transcripts/` の最終回答を読んで、不具合か判定の問題かを確かめる。
+- シェルの許可（`finish`）は、Windows のツール名（`execute_pwsh`）を使っている。他の OS では、`scenarios.py` の `TRUST` を直す。
