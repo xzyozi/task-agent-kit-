@@ -238,6 +238,19 @@ Kiro CLI 3.8.2 のヘッドレス実行で、次を確認した（2026-12-08）�
 - 親の `permissions` に、`read-only-git` と同じ `shell` の規則と、子への `subagent` の `allow` を書いた場合、子の `git status --short` と `git log -1 --oneline` は、確認なしで実行された。
 - 親の `permissions` を `read-only` と同じ（`shell` を `["*"]` で全拒否）にし、`subagent` の `allow` を書いた場合、子はシェルのツールを持たず、「実行できない（拒否ではなく、手段がない）」と報告した。子の定義に `shell` があっても、親が全拒否だと、子はコマンドを実行できない。
 
+## skill を使う agent
+
+skill の配置先は、`references/skills.md` に従う。
+
+確認元は、Kiro の公式文書「Agent Skills」（`https://kiro.dev/docs/skills.md`）と「Agent configuration reference」（`https://kiro.dev/docs/custom-agents/configuration-reference.md`）。確認日は 2026-12-08。
+
+- 公式文書では、custom agent は skill を既定では読み込まない。`resources` に `skill://` で指定する（例: `skill://.kiro/skills/**/SKILL.md`）。
+- Kiro CLI 3.8.2 のヘッドレス実行で、次を確認した。
+  - `.kiro/skills/` に skill を置き、`resources` を書かない custom agent（`tools: [read]`）が、依頼に合う skill を `load_resource` で読み込み、skill の内容で答えた。公式文書の記述とは違う。
+  - `resources` に `skill://.kiro/skills/probe-skill/SKILL.md` を書いた custom agent も、同じ skill を読み込んだ。
+  - `.agents/skills/` に置いた skill も、`resources` を書かない既定の agent が読み込んだ。
+- `resources` を書かなくても動いたが、公式文書の記述にそろえて、skill を使う agent には、`resources` で skill を指定してよい。指定の有無で、読み込みの安定性が変わるかは、確認していない。
+
 ## `tools`（必須）
 
 Kiro の定義には、`tools` を必ず書く。省略すると、ツールを何も使えない agent になる恐れがある。Kiro の GitHub Issue（kirodotdev/Kiro #7839）に、省略した agent がファイルを読めず、読んだふりをした報告がある。報告は CLI 2.1.0 の JSON 形式のもので、IDE での挙動は未確認である。
