@@ -249,7 +249,7 @@ skill の配置先は、`references/skills.md` に従う。
   - `.kiro/skills/` に skill を置き、`resources` を書かない custom agent（`tools: [read]`）が、依頼に合う skill を `load_resource` で読み込み、skill の内容で答えた。公式文書の記述とは違う。
   - `resources` に `skill://.kiro/skills/probe-skill/SKILL.md` を書いた custom agent も、同じ skill を読み込んだ。
   - `.agents/skills/` に置いた skill も、`resources` を書かない既定の agent が読み込んだ。
-- `resources` を書かなくても動いたが、公式文書の記述にそろえて、skill を使う agent には、`resources` で skill を指定してよい。指定の有無で、読み込みの安定性が変わるかは、確認していない。
+- `resources` を書かなくても動いたが、公式文書の記述にそろえて、skill を使う agent には、`resources` で skill を指定してよい。指定の有無による読み込みの安定性は、空の git リポジトリに skill（合言葉を書いたもの）と、`resources` を書いた agent・書かない agent を置き、それぞれに合言葉を3回ずつ聞いて確認した（Kiro CLI 3.8.2、`maintenance/verify` のシナリオ H）。どちらも3回とも、合言葉を答えた。この回数では、指定の有無による差は見つかっていない。
 
 ## `tools`（必須）
 
