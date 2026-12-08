@@ -17,6 +17,23 @@
 | `name`、`description`（必須）                | 権限には関与しない                                                                            |
 | `tools`、`disallowedTools`、`permissionMode` | コマンド単位の allow / ask / deny は `.claude/settings.json` に書く。agent 定義側では書けない |
 
+## 権限プロファイル
+
+`references/permission-profiles.md` のプロファイルを、Claude Code の定義で実現する書き方。agent 定義では、`tools` で使えるツールを限る。コマンドや書き込み先の単位の許可・拒否は、`.claude/settings.json` に書き、agent 定義の中では書けない。
+
+確認元は、Claude Code の公式文書「Create custom subagents」（`https://code.claude.com/docs/en/sub-agents`）。確認日は 2026-12-07。公式文書の記述で、実機では確認していない。
+
+| プロファイル    | `tools`                          | 強制の手段                                                                                              |
+| --------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `read-only`     | `tools: Read, Grep, Glob`        | 機構で強制。`Write`、`Edit`、`Bash` を与えない                                                          |
+| `scoped-write`  | `tools: Read, Grep, Glob, Write` | 書き込みの種類は機構で強制。書き込み先の限定は本文のみ。`.claude/settings.json` 側の記法は未確認        |
+| `read-only-git` | 書かない                         | 本文のみ。`Bash` を与えると、シェル全体が使える。コマンドを限る手段は設定ファイル側にあり、記法は未確認 |
+| `custom`        | 承認した内容に合わせる           | 承認した内容による                                                                                      |
+
+- `tools` を省略すると、利用可能なツールをすべて継承する（「subagent への委譲」の「確認できた事項」）。プロファイルでは、必ず `tools` を書く。
+- `scoped-write` に `Edit` と `NotebookEdit` を含めない。`Write` だけにする。
+- `read-only-git` が必要なタスクでは、「本文のみ」の担保を計画で明示し、承認を得る。承認が得られない場合は、`read-only` に変え、履歴の確認を利用者に依頼する。
+
 ## subagent への委譲
 
 親子構成の共通契約は `references/subagents.md` に従う。この節は、Claude Code 固有のキー、権限、制約だけを書く。

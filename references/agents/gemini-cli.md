@@ -22,6 +22,22 @@
 | `kind`、`model`、`temperature`、`timeout_mins`（任意） | 権限には関与しない                                                                                     |
 | `tools`、`mcpServers`、`max_turns`                     | Policy Engine（`~/.gemini/policies/*.toml`）。agent 定義側に approval に相当するキーは確認できていない |
 
+## 権限プロファイル
+
+`references/permission-profiles.md` のプロファイルを、Gemini CLI の定義で実現する書き方。agent 定義では、`tools` で使えるツールを限る。
+
+確認元は、Gemini CLI の公式文書「File system tools」（`https://geminicli.com/docs/tools/file-system/`）と「Shell tool」（`https://geminicli.com/docs/tools/shell/`）。確認日は 2026-12-07。公式文書の記述で、実機では確認していない。
+
+| プロファイル    | `tools`                                                      | 強制の手段                                                                                                                                   |
+| --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read-only`     | `[read_file, list_directory, glob, grep_search]`             | 機構で強制。`write_file` とシェルを与えない                                                                                                  |
+| `scoped-write`  | `[read_file, list_directory, glob, grep_search, write_file]` | 書き込みの種類は機構で強制する。公式文書では、`write_file` は利用者の承認が要る。書き込み先の限定は本文のみ。Policy Engine の記法は未確認    |
+| `read-only-git` | 書かない                                                     | 本文のみ。シェルのツール名は `run_shell_command`。コマンドを限る設定は、`settings.json` の `tools.core` にあり、agent 定義に書けるかは未確認 |
+| `custom`        | 承認した内容に合わせる                                       | 承認した内容による                                                                                                                           |
+
+- `tools` を省略すると、親のセッションのツールをすべて継承する（「subagent への委譲」）。プロファイルでは、必ず `tools` を書く。
+- `read-only-git` が必要なタスクでは、「本文のみ」の担保を計画で明示し、承認を得る。承認が得られない場合は、`read-only` に変え、履歴の確認を利用者に依頼する。
+
 ## subagent への委譲
 
 親子構成の共通契約は `references/subagents.md` に従う。この節は、Gemini CLI 固有のキー、権限、制約だけを書く。
