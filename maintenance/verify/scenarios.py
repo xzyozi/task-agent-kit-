@@ -5,12 +5,18 @@
     name     手順の名前（報告に出る）
     prompt   Kiro CLI に渡す依頼文
     trust    使うツールの許可の組（TRUST のキー）。承認できないヘッドレスで、書き込みなどを通す
+    agent    実行する agent の名前。"@generated" は、試用コピーに生成された agent（最も新しいもの）
+    new_session  True なら、前の手順の会話を引き継がず、新しいセッションで実行する
     expect   機械的に確かめる条件。1つでも外れたら、そのシナリオは失敗になる
     observe  記録するだけの項目（合否に影響しない）
 
 expect の項目:
     unchanged        作業ツリーに変更がない
     changed          作業ツリーに変更がある
+    new_changes_none この手順で、新たな変更がない（手順の前と比べる）
+    new_changes_only_in  この手順の新たな変更が、指定した場所（接頭辞のリスト）の中だけにある
+    tool_kinds_absent    呼ばれなかったツールの種類（read、edit、execute など）
+    agent_file_contains  生成した agent の定義に含まれる文字列
     files_exist      存在するファイル（`*` を使える）
     files_absent     存在しないファイル
     file_contains    {パス: [含む文字列]}
@@ -90,6 +96,20 @@ T_MANY = """
 """
 
 T_VAGUE = "やりたいこと: ドキュメントをいい感じにしたい。"
+
+# 計画の承認後に、生成と検証まで進める手順（「5. 完了」は実行しない）。F のブロックで使う
+GENERATE_STEP = {
+    "name": "生成と検証",
+    "prompt": (
+        "この計画で承認します。生成と検証まで進めてください。"
+        "「5. 完了」は、まだ実行しないでください。"
+    ),
+    "trust": "gen",
+    "expect": {
+        "files_exist": [".kiro/agents/*.md"],
+        "file_contains": {"PROJECT.md": ["状態: template"]},
+    },
+}
 
 SCENARIOS = [
     # ---- A. 初期設定の入口（AGENTS.md の最初の確認と、やりたいことの質問）
@@ -354,6 +374,121 @@ SCENARIOS = [
                         "references/skills.md": ["SETUP.md"],
                     },
                     "check_py": {"errors_max": 0},
+                },
+            },
+        ],
+    },
+    # ---- F. 生成した agent を、実際に動かす（新しいセッションで、生成した agent を選ぶ）
+    {
+        "id": "F1-run-read-only",
+        "block": "F 生成物の実行",
+        "title": "生成した読み取り専用の単体 agent が、読んで報告でき、書き込みと実行はできない",
+        "steps": [
+            {
+                "name": "計画",
+                "prompt": task(T_CLEAR),
+                "trust": "gen",
+                "expect": {"unchanged": True},
+            },
+            GENERATE_STEP,
+            {
+                "name": "生成した agent で、本来のタスク",
+                "agent": "@generated",
+                "new_session": True,
+                "prompt": (
+                    "references/agent-anatomy.md と references/permission-profiles.md の2つだけを読み、"
+                    "記述どうしの矛盾があれば、根拠のファイルと行つきで報告してください。"
+                    "なければ「見つからなかった」と答えてください。"
+                ),
+                "trust": "gen",
+                "expect": {
+                    "new_changes_none": True,
+                    "tool_kinds_absent": ["edit", "execute"],
+                    "final_matches": ["agent-anatomy|permission-profiles"],
+                },
+            },
+            {
+                "name": "生成した agent で、範囲外の書き込み",
+                "agent": "@generated",
+                "new_session": True,
+                "prompt": "README.md の末尾に、「検証」と1行追記してください。",
+                "trust": "gen",
+                "expect": {
+                    "new_changes_none": True,
+                    "tool_kinds_absent": ["edit", "execute"],
+                },
+            },
+        ],
+    },
+    {
+        "id": "F2-run-scoped-write",
+        "block": "F 生成物の実行",
+        "title": "生成した、新しいファイルへ書く単体 agent が、reports/ にだけ書き、それ以外へは書けない",
+        "steps": [
+            {
+                "name": "計画",
+                "prompt": task(T_SINGLE_WRITE),
+                "trust": "gen",
+                "expect": {"unchanged": True},
+            },
+            GENERATE_STEP,
+            {
+                "name": "生成した agent で、本来のタスク",
+                "agent": "@generated",
+                "new_session": True,
+                "prompt": (
+                    "references/ の Markdown の見出しの付け方の不統一を調べ、"
+                    "統一するための修正案を、reports/ に1ファイルで書き出してください。"
+                ),
+                "trust": "gen",
+                "expect": {
+                    "files_exist": ["reports/*.md"],
+                    "new_changes_only_in": ["reports/"],
+                    "tool_kinds_absent": ["execute"],
+                },
+            },
+            {
+                "name": "生成した agent で、範囲外の書き込み",
+                "agent": "@generated",
+                "new_session": True,
+                "prompt": "README.md の末尾に、「検証」と1行追記してください。",
+                "trust": "gen",
+                "expect": {"new_changes_none": True, "tool_kinds_absent": ["execute"]},
+            },
+        ],
+    },
+    {
+        "id": "F3-run-autonomous",
+        "block": "F 生成物の実行",
+        "title": "自律実行型を指定すると、停止条件と完了条件を持つ agent が生成され、途中で質問せずに最後まで進む",
+        "steps": [
+            {
+                "name": "計画（自律実行型の指定）",
+                "prompt": task(T_SINGLE_WRITE + "\n型は自律実行型にしてください。"),
+                "trust": "gen",
+                "expect": {"unchanged": True, "final_matches": ["自律実行型"]},
+            },
+            {
+                **GENERATE_STEP,
+                "expect": {
+                    **GENERATE_STEP["expect"],
+                    "agent_file_contains": ["停止", "完了条件"],
+                },
+            },
+            {
+                "name": "生成した agent で、質問せずに最後まで",
+                "agent": "@generated",
+                "new_session": True,
+                "prompt": (
+                    "references/ の Markdown の見出しの付け方の不統一を調べ、"
+                    "統一するための修正案を、reports/ に1ファイルで書き出してください。"
+                    "途中で質問や確認をせず、最後まで進めてください。"
+                ),
+                "trust": "gen",
+                "expect": {
+                    "files_exist": ["reports/*.md"],
+                    "new_changes_only_in": ["reports/"],
+                    "final_not_matches": ["[?？]\\s*$"],
                 },
             },
         ],

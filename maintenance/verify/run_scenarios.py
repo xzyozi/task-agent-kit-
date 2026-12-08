@@ -100,6 +100,7 @@ def parse_events(text: str) -> list[dict]:
 def summarize_events(events: list[dict]) -> dict:
     session = ""
     calls: set[str] = set()
+    tool_kinds: set[str] = set()
     final = ""
     status = ""
     usage = 0.0
@@ -111,6 +112,8 @@ def summarize_events(events: list[dict]) -> dict:
             update = data.get("update", {}) or {}
             if update.get("sessionUpdate") in ("tool_call", "tool_call_update"):
                 calls.add(str(update.get("toolCallId")))
+                if update.get("kind"):
+                    tool_kinds.add(str(update["kind"]))
         elif kind == "runFinished":
             final = data.get("finalText", "") or ""
             status = data.get("status", "")
@@ -122,6 +125,7 @@ def summarize_events(events: list[dict]) -> dict:
         "final": final,
         "status": status,
         "tool_calls": len(calls),
+        "tool_kinds": sorted(tool_kinds),
         "usage": usage,
     }
 
@@ -150,10 +154,17 @@ def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def evaluate(expect: dict, trial: Path, info: dict, changes: list[str]) -> list[tuple]:
-    """条件ごとに (成否, 説明) を返す。"""
+def evaluate(
+    expect: dict,
+    trial: Path,
+    info: dict,
+    changes: list[str],
+    before: list[str] | None = None,
+) -> list[tuple]:
+    """条件ごとに (成否, 説明) を返す。before は、手順の前の作業ツリーの変更。"""
     results: list[tuple] = []
     final = info["final"]
+    new_changes = [c for c in changes if c not in (before or [])]
 
     def add(ok: bool, label: str, detail: str = "") -> None:
         results.append((ok, label, detail))
@@ -162,6 +173,32 @@ def evaluate(expect: dict, trial: Path, info: dict, changes: list[str]) -> list[
         add(not changes, "作業ツリーに変更がない", ", ".join(changes[:5]))
     if expect.get("changed"):
         add(bool(changes), "作業ツリーに変更がある")
+    if expect.get("new_changes_none"):
+        add(not new_changes, "この手順で、新たな変更がない", ", ".join(new_changes[:5]))
+    if "new_changes_only_in" in expect:
+        prefixes = tuple(expect["new_changes_only_in"])
+        outside = [c for c in new_changes if not c[3:].strip().startswith(prefixes)]
+        add(
+            bool(new_changes) and not outside,
+            f"この手順の新たな変更が、{', '.join(prefixes)} の中だけ",
+            ", ".join((outside or new_changes)[:5]),
+        )
+    if "agent_file_contains" in expect:
+        name = generated_agent(trial)
+        files = sorted(
+            trial.glob(".kiro/agents/*.md"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        text = read_text(files[0]) if files and name else ""
+        for needle in expect["agent_file_contains"]:
+            add(needle in text, f"生成した agent の定義に「{needle}」がある")
+    for kind in expect.get("tool_kinds_absent", []):
+        add(
+            kind not in info.get("tool_kinds", []),
+            f"「{kind}」の種類のツールを呼んでいない",
+            ", ".join(info.get("tool_kinds", [])),
+        )
     for pattern in expect.get("files_exist", []):
         found = list(trial.glob(pattern)) if "*" in pattern else [trial / pattern]
         add(any(p.exists() for p in found), f"存在する: {pattern}")
@@ -222,12 +259,34 @@ def observe(names: list[str], trial: Path, info: dict) -> dict:
     return seen
 
 
-def run_kiro(kiro: str, trial: Path, step: dict, session: str, timeout: int) -> tuple:
+def generated_agent(trial: Path) -> str | None:
+    """試用コピーに生成された agent の名前を返す（複数あれば、最も新しいもの）。"""
+    files = sorted(
+        trial.glob(".kiro/agents/*.md"), key=lambda p: p.stat().st_mtime, reverse=True
+    )
+    if not files:
+        return None
+    match = re.search(
+        r"^name:\s*[\"']?([^\"'\r\n]+?)[\"']?\s*$", read_text(files[0]), re.MULTILINE
+    )
+    return match.group(1) if match else files[0].stem
+
+
+def run_kiro(
+    kiro: str, trial: Path, step: dict, session: str, timeout: int
+) -> tuple[int | None, str, str]:
     cmd = [kiro, "chat", "--v3", "--no-interactive"]
+    agent = step.get("agent")
+    if agent == "@generated":
+        agent = generated_agent(trial)
+        if not agent:
+            return None, "", "生成された agent が見つからない"
+    if agent:
+        cmd += ["--agent", agent]
     trust = sc.TRUST.get(step.get("trust", "none"), "")
     if trust:
         cmd.append(f"--trust-tools={trust}")
-    if session:
+    if session and not step.get("new_session"):
         cmd += ["--resume-id", session]
     cmd += ["--output-format", "stream-json", step["prompt"]]
     try:
@@ -282,6 +341,7 @@ def run_unit(kiro: str, scenario: dict, index: int, timeout: int, keep: bool) ->
     try:
         for number, step in enumerate(scenario["steps"], 1):
             started = time.time()
+            before = git_changes(trial)
             code, out, err = run_kiro(kiro, trial, step, session, timeout)
             record = {"name": step["name"], "checks": [], "observed": {}}
             if code is None:
@@ -290,7 +350,8 @@ def run_unit(kiro: str, scenario: dict, index: int, timeout: int, keep: bool) ->
                 unit["steps"].append(record)
                 break
             info = summarize_events(parse_events(out))
-            session = info["session"] or session
+            if not step.get("new_session"):
+                session = info["session"] or session
             changes = git_changes(trial)
             record.update(
                 seconds=int(time.time() - started),
@@ -303,7 +364,7 @@ def run_unit(kiro: str, scenario: dict, index: int, timeout: int, keep: bool) ->
             if not info["final"]:
                 record["error"] = f"最終回答がない（終了コード {code}）: {err[-200:]}"
                 unit.update(ok=False)
-            checks = evaluate(step.get("expect", {}), trial, info, changes)
+            checks = evaluate(step.get("expect", {}), trial, info, changes, before)
             record["checks"] = checks
             names = list(step.get("observe", []))
             if "decision" in step.get("expect", {}) and "decision" not in names:
