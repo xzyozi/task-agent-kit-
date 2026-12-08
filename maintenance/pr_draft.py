@@ -58,9 +58,46 @@ def parse_commits(raw: str) -> list[dict[str, str]]:
     return commits
 
 
+BULLET_RE = re.compile(r"^\s*[-*]\s+(.*\S)\s*$")
+
+
+def split_first_paragraph(body: str) -> tuple[str, list[str]]:
+    """本文の最初の段落（地の文）と、最初の箇条書きの項目を返す。
+
+    箇条書きは、最初の段落の後半にあっても、次の段落にあってもよい。
+    字下げした続きの行は、直前の項目に足す。
+    """
+    paragraphs = body.split("\n\n")
+    prose = []
+    for line in paragraphs[0].splitlines():
+        if BULLET_RE.match(line):
+            break
+        prose.append(line)
+    bullets: list[str] = []
+    for para in paragraphs:
+        lines = para.splitlines()
+        start = next((i for i, x in enumerate(lines) if BULLET_RE.match(x)), None)
+        if start is None:
+            continue
+        for line in lines[start:]:
+            m = BULLET_RE.match(line)
+            if m:
+                bullets.append(m.group(1))
+            else:
+                bullets[-1] += line.strip()
+        break
+    return "\n".join(prose), bullets
+
+
+def shorten(text: str, limit: int = 160) -> str:
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 def first_paragraph(body: str, limit: int = 160) -> str:
     # 日本語の文は、改行を空白に置き換えると不自然になる。英数字どうしの境目だけ空白を残す。
-    paragraph = re.sub(r"(?<=[A-Za-z0-9])\n(?=[A-Za-z0-9])", " ", body.split("\n\n")[0])
+    paragraph = re.sub(
+        r"(?<=[A-Za-z0-9])\n(?=[A-Za-z0-9])", " ", split_first_paragraph(body)[0]
+    )
     paragraph = paragraph.replace("\n", "")
     paragraph = re.sub(
         r"^(Closes|Fixes|Resolves)\s+#\d+\s*$", "", paragraph, flags=re.IGNORECASE
@@ -209,6 +246,9 @@ def render(root: Path, base: str, head: str, with_check: bool) -> str:
         subject = TYPE_RE.sub(r"\2", c["subject"]).strip() or c["subject"]
         detail = first_paragraph(c["body"])
         summary.append(f"- {subject}" + (f"。{detail}" if detail else ""))
+        summary.extend(
+            f"  - {shorten(b)}" for b in split_first_paragraph(c["body"])[1][:6]
+        )
 
     changes = []
     for top, files in groups.items():
