@@ -21,7 +21,7 @@
 
 ## skill の使い方
 
-この skill は、Kiro などが自動では検出しない場所にある。次のどちらかで使う。
+この skill は、ツールが自動では検出しない場所にある。どのツールでも、次のどちらかで使う。
 
-- `AGENTS.md` の指示に従い、`skills/template-trial-clone/SKILL.md` を明示的に読ませる。
-- 自動検出させたい場合は、`skills/template-trial-clone/` を、ユーザー全体の skill の配置先（Kiro では `~/.kiro/skills/`）へコピーする。このリポジトリ内の配置先（`.kiro/skills/` など）へコピーすると、配布先に残る。
+- 明示的に読ませる: `maintenance/MAINTENANCE.md` が指す `skills/template-trial-clone/SKILL.md` を、agent に読ませる。スクリプトは、リポジトリのルートから `python maintenance/skills/template-trial-clone/scripts/setup_trial.py` の形で実行する。
+- 自動検出させる: `skills/template-trial-clone/` を、フォルダごと、使うツールの個人用の配置先（`references/skills.md` の「生成する skill の配置先」の表）へコピーする。コピーした後は、`SKILL.md` の `scripts/...` が、skill のフォルダからの相対パスで動く。このリポジトリ内の配置先（`.kiro/skills/`、`.agents/skills/`、`.claude/skills/`）へコピーすると、配布先に残る。コピーしない。
