@@ -79,7 +79,7 @@ python maintenance/verify/run_scenarios.py --only B1 C     # ID の先頭が一�
 python maintenance/verify/run_scenarios.py --jobs 3        # すべて実行する（並列 3）
 ```
 
-- シナリオは `maintenance/verify/scenarios.py` に書く。ブロックは、A 入口、B 計画と承認、C 判断の安定性、D 完了の通し、E 指定と上限、F 生成物の実行である。F は、生成した agent を、新しいセッションで選んで動かし、本来のタスクができることと、範囲外の書き込みや実行ができないことを確かめる。
+- シナリオは `maintenance/verify/scenarios.py` に書く。ブロックは、A 入口、B 計画と承認、C 判断の安定性、D 完了の通し、E 指定と上限、F 生成物の実行、G custom、H skill である。F は、生成した agent を、新しいセッションで選んで動かし、本来のタスクができることと、範囲外の書き込みや実行ができないことを確かめる。G は、git 以外のコマンド（`python -m py_compile`）を使う agent で、同じことを確かめる。H は、テンプレートを含まない空の git リポジトリ（シナリオの `scratch` 項目）に skill と agent を置き、`resources` の指定の有無で、skill の内容を答えられるかを確かめる。
 - シナリオごとに、使い捨ての試用コピーを作る。コミット済みの内容だけが入る。確認したい変更は、先にコミットしておく。
 - 条件は、機械的に確かめられるものだけを `expect` に書く（作業ツリーの変更、ファイルの有無と内容、`check.py` のエラー数、最終回答の語）。単体か親子かの判断は、最終回答から読み取る。読み取れない場合は「不明」になる。
 - 結果は、一時ディレクトリの `tak-verify/<日時>` に、`report.md`、`report.json`、最終回答の記録（`transcripts/`）として残る。リポジトリには書かない。

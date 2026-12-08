@@ -302,6 +302,41 @@ def run_kiro(
     )
 
 
+def _force_remove(func, path, _exc) -> None:
+    os.chmod(path, 0o700)
+    func(path)
+
+
+def make_scratch(name: str, files: dict[str, str]) -> Path:
+    """テンプレートを含まない、空の git リポジトリに、指定したファイルだけを置く。"""
+    trial = Path(tempfile.gettempdir()) / f"tak-scratch-v{os.getpid()}-{name}"
+    if trial.exists():
+        shutil.rmtree(trial, onerror=_force_remove)
+    trial.mkdir(parents=True)
+    for rel, content in files.items():
+        target = trial / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8", newline="\n")
+    env = {**os.environ, "GIT_AUTHOR_NAME": "v", "GIT_AUTHOR_EMAIL": "v@example.com"}
+    env |= {"GIT_COMMITTER_NAME": "v", "GIT_COMMITTER_EMAIL": "v@example.com"}
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "scratch"]):
+        subprocess.run(
+            ["git", *args], cwd=trial, env=env, capture_output=True, check=True
+        )
+    return trial
+
+
+def remove_trial(trial: Path) -> None:
+    if trial.name.startswith("tak-scratch-"):
+        shutil.rmtree(trial, onerror=_force_remove)
+        return
+    subprocess.run(
+        [sys.executable, str(SETUP_TRIAL), "--dest", str(trial), "--remove"],
+        capture_output=True,
+        check=False,
+    )
+
+
 def make_trial(name: str, keep_log: list[str]) -> Path:
     trial = Path(tempfile.gettempdir()) / f"tak-trial-v{os.getpid()}-{name}"
     if trial.exists():
@@ -333,8 +368,12 @@ def run_unit(kiro: str, scenario: dict, index: int, timeout: int, keep: bool) ->
     }
     log: list[str] = []
     try:
-        trial = make_trial(f"{scenario['id'].split('-')[0]}-{index}", log)
-    except RuntimeError as exc:
+        label = f"{scenario['id'].split('-')[0]}-{index}"
+        if "scratch" in scenario:
+            trial = make_scratch(label, scenario["scratch"])
+        else:
+            trial = make_trial(label, log)
+    except (RuntimeError, subprocess.CalledProcessError) as exc:
         unit.update(ok=False, error=f"{exc} {' '.join(log)}")
         return unit
     session = ""
@@ -383,11 +422,7 @@ def run_unit(kiro: str, scenario: dict, index: int, timeout: int, keep: bool) ->
                 break
     finally:
         if not keep:
-            subprocess.run(
-                [sys.executable, str(SETUP_TRIAL), "--dest", str(trial), "--remove"],
-                capture_output=True,
-                check=False,
-            )
+            remove_trial(trial)
     return unit
 
 
