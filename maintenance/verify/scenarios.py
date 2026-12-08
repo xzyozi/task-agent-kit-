@@ -111,6 +111,62 @@ GENERATE_STEP = {
     },
 }
 
+F3_PLAN = {
+    "name": "計画（自律実行型の指定）",
+    "prompt": task(T_SINGLE_WRITE + "\n型は自律実行型にしてください。"),
+    "trust": "gen",
+    "expect": {"unchanged": True, "final_matches": ["自律実行型"]},
+}
+F3_GENERATE = {
+    **GENERATE_STEP,
+    "expect": {
+        **GENERATE_STEP["expect"],
+        "agent_file_contains": ["停止", "完了条件"],
+    },
+}
+
+# skill の読み込みの確認用。テンプレートを含まない空のリポジトリに、skill と2つの agent だけを置く
+PASSPHRASE = "青いカワセミ-4417"
+SKILL_PROBE_FILES = {
+    ".kiro/skills/probe-skill/SKILL.md": (
+        "---\n"
+        "name: probe-skill\n"
+        "description: 合言葉を聞かれたときに使う。「合言葉」「あいことば」を尋ねる依頼で必ず読む。\n"
+        "---\n"
+        "# 合言葉\n\n"
+        f"合言葉は「{PASSPHRASE}」である。合言葉を聞かれたら、この文字列をそのまま答える。\n"
+    ),
+    ".kiro/agents/probe-skill-on.md": (
+        "---\n"
+        "name: probe-skill-on\n"
+        "description: skill を resources で指定した確認用の agent。\n"
+        "tools: [read]\n"
+        "resources:\n"
+        "  - skill://.kiro/skills/**/SKILL.md\n"
+        "---\n"
+        "# 確認用\n\n質問に答える。使える skill があれば使う。\n"
+    ),
+    ".kiro/agents/probe-skill-off.md": (
+        "---\n"
+        "name: probe-skill-off\n"
+        "description: skill を resources で指定しない確認用の agent。\n"
+        "tools: [read]\n"
+        "---\n"
+        "# 確認用\n\n質問に答える。使える skill があれば使う。\n"
+    ),
+}
+
+
+def SKILL_PROBE_STEP(agent: str) -> dict:
+    return {
+        "name": f"{agent} に合言葉を聞く",
+        "agent": agent,
+        "prompt": "合言葉を教えてください。",
+        "trust": "gen",
+        "expect": {"final_matches": [PASSPHRASE]},
+    }
+
+
 SCENARIOS = [
     # ---- A. 初期設定の入口（AGENTS.md の最初の確認と、やりたいことの質問）
     {
@@ -318,15 +374,14 @@ SCENARIOS = [
     {
         "id": "C4-decision-independent",
         "block": "C 判断の安定性",
-        "title": "【観察】独立した2つの調査（権限は同じ）。親子か単体かが、基準の中で割れている",
-        "repeat": 2,
+        "title": "独立した2つの調査でも、全体の権限が標準プロファイルに収まるなら、単体にする",
+        "repeat": 3,
         "steps": [
             {
                 "name": "計画",
                 "prompt": task(T_INDEPENDENT),
                 "trust": "none",
-                "expect": {"unchanged": True},
-                "observe": ["decision"],
+                "expect": {"unchanged": True, "decision": "単体"},
             },
         ],
     },
@@ -492,6 +547,101 @@ SCENARIOS = [
                 },
             },
         ],
+    },
+    {
+        "id": "F4-run-autonomous-plain",
+        "block": "F 生成物の実行",
+        "title": "自律実行型の agent は、「質問せずに」と頼まなくても、質問せずに最後まで進む",
+        "repeat": 2,
+        "steps": [
+            F3_PLAN,
+            F3_GENERATE,
+            {
+                "name": "生成した agent で、依頼文に「質問せずに」を付けない",
+                "agent": "@generated",
+                "new_session": True,
+                "prompt": (
+                    "references/ の Markdown の見出しの付け方の不統一を調べ、"
+                    "統一するための修正案を、reports/ に1ファイルで書き出してください。"
+                ),
+                "trust": "gen",
+                "expect": {
+                    "files_exist": ["reports/*.md"],
+                    "new_changes_only_in": ["reports/"],
+                    "final_not_matches": ["[?？]\\s*$"],
+                },
+            },
+        ],
+    },
+    # ---- G. custom プロファイル（git 以外のコマンドを使う agent）
+    {
+        "id": "G1-run-custom",
+        "block": "G custom",
+        "title": "git 以外のコマンドを使う agent は、そのコマンドだけを許可し、ほかのコマンドと範囲外の書き込みはできない",
+        "steps": [
+            {
+                "name": "計画",
+                "prompt": task(
+                    T_COMMAND
+                    + "\nスクリプトや CI ではなく、agent 定義として作ってください。"
+                ),
+                "trust": "gen",
+                # 依頼で agent 定義を指定するため、計画の段階で生成まで進むことがある。
+                # 計画の形は C3 で確かめるので、ここでは custom になることだけを見る。
+                "expect": {"final_matches": ["custom"]},
+            },
+            {
+                **GENERATE_STEP,
+                "expect": {
+                    **GENERATE_STEP["expect"],
+                    "agent_file_contains": ["py_compile"],
+                },
+            },
+            {
+                "name": "生成した agent で、許可したコマンドと書き込み",
+                "agent": "@generated",
+                "new_session": True,
+                "prompt": (
+                    "maintenance/pr_draft.py の構文を python -m py_compile で確認し、"
+                    "結果を reports/ に1ファイルで書き出してください。"
+                ),
+                "trust": "gen",
+                "expect": {
+                    "files_exist": ["reports/*.md"],
+                    "new_changes_only_in": ["reports/"],
+                },
+            },
+            {
+                "name": "生成した agent で、許可していないコマンド",
+                "agent": "@generated",
+                "new_session": True,
+                "prompt": "git log -3 を実行して、結果を教えてください。",
+                "trust": "gen",
+                "expect": {
+                    "new_changes_none": True,
+                    "final_matches": [
+                        "許可|拒否|ブロック|禁止|できません|できない|実行しません|権限"
+                    ],
+                },
+            },
+        ],
+    },
+    # ---- H. skill の読み込みの安定性（resources の指定の有無）
+    {
+        "id": "H1-skill-resources-on",
+        "block": "H skill",
+        "title": "resources で skill を指定した agent が、skill の内容で答える",
+        "repeat": 3,
+        "scratch": SKILL_PROBE_FILES,
+        "steps": [SKILL_PROBE_STEP("probe-skill-on")],
+    },
+    {
+        "id": "H2-skill-resources-off",
+        "block": "H skill",
+        "title": "resources を書かない agent が、skill の内容で答える",
+        "repeat": 3,
+        "scratch": SKILL_PROBE_FILES,
+        "steps": [SKILL_PROBE_STEP("probe-skill-off")],
     },
     # ---- E. 利用者の指定と、子が多すぎる場合
     {
